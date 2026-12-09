@@ -1,29 +1,39 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strings"
 )
 
 type Config struct {
-	HTTPPort string
+	HTTPSPort string
+	CertFile  string
+	KeyFile   string
 	JWTSecret string
-	SMTPHost string
-	SMTPPort string
-	SMTPUser string
-	SMTPPass string
+	SMTPHost  string
+	SMTPPort  string
+	SMTPUser  string
+	SMTPPass  string
 }
 
 func Load() *Config {
 	loadEnvFile(".env")
 
+	secret := getEnv("JWT_SECRET", "dev-secret-key-at-least-32-chars-long")
+	if len(secret) < 16 {
+		log.Fatal("JWT_SECRET должен быть не короче 16 символов")
+	}
+
 	return &Config{
-		HTTPPort: getEnv("HTTP_PORT", "8080"),
-		JWTSecret: getEnv("JWT_SECRET", "super-secret-key-change-me"),
-		SMTPHost: getEnv("SMTP_HOST", ""),
-		SMTPPort: getEnv("SMTP_PORT", "587"),
-		SMTPUser: getEnv("SMTP_USER", ""),
-		SMTPPass: getEnv("SMTP_PASS", ""),
+		HTTPSPort: getEnv("HTTPS_PORT", "8443"),
+		CertFile:  getEnv("TLS_CERT", "cert.pem"),
+		KeyFile:   getEnv("TLS_KEY", "key.pem"),
+		JWTSecret: secret,
+		SMTPHost:  getEnv("SMTP_HOST", ""),
+		SMTPPort:  getEnv("SMTP_PORT", "587"),
+		SMTPUser:  getEnv("SMTP_USER", ""),
+		SMTPPass:  getEnv("SMTP_PASS", ""),
 	}
 }
 

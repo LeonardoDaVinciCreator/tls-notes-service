@@ -17,8 +17,9 @@ func NewJWTManager(secret string) *JWTManager {
 
 func (m *JWTManager) GenerateTokens(userID string) (string, string, error) {
 	accessClaims := jwt.MapClaims{
-		"sub": userID,
-		"exp": time.Now().Add(15 * time.Minute).Unix(),
+		"sub":  userID,
+		"type": "access",
+		"exp":  time.Now().Add(15 * time.Minute).Unix(),
 	}
 	accessToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims).SignedString(m.secret)
 	if err != nil {
@@ -26,24 +27,38 @@ func (m *JWTManager) GenerateTokens(userID string) (string, string, error) {
 	}
 
 	refreshClaims := jwt.MapClaims{
-		"sub": userID,
-		"exp": time.Now().Add(7 * 24 * time.Hour).Unix(),
+		"sub":  userID,
+		"type": "refresh",
+		"exp":  time.Now().Add(7 * 24 * time.Hour).Unix(),
 	}
 	refreshToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims).SignedString(m.secret)
 	return accessToken, refreshToken, err
 }
 
-func (m *JWTManager) ParseToken(tokenStr string) (string, error) {
+func (m *JWTManager) ParseAccessToken(tokenStr string) (string, error) {
 	token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("неверный метод подписи токена")
+		}
 		return m.secret, nil
 	})
 	if err != nil || !token.Valid {
-		return "", errors.New("невалидный токен")
+		return "", errors.New("невалидный или просроченный токен")
 	}
+
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return "", errors.New("ошибка чтения claims")
+		return "", errors.New("ошибка чтения данных токена")
 	}
-	sub, _ := claims.GetSubject()
+
+	tokenType, _ := claims["type"].(string)
+	if tokenType != "access" {
+		return "", errors.New("требуется access токен")
+	}
+
+	sub, err := claims.GetSubject()
+	if err != nil || sub == "" {
+		return "", errors.New("пользователь не найден в токене")
+	}
 	return sub, nil
 }

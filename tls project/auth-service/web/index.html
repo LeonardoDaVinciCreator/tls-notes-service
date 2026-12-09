@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auth Service</title>
+    <title>TLS Auth Service</title>
     <style>
         body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 40px 16px; margin: 0; }
         .card { background: #1e293b; padding: 24px; border-radius: 12px; width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
@@ -12,11 +12,16 @@
         .tabs button.active { background: #3b82f6; color: #fff; }
         .form-group { margin-bottom: 14px; }
         label { display: block; font-size: 13px; margin-bottom: 6px; color: #94a3b8; }
-        input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; }
-        button.submit { width: 100%; padding: 12px; border: none; border-radius: 6px; background: #22c55e; color: #fff; font-weight: 600; cursor: pointer; margin-top: 6px; }
-        button.submit:hover { background: #16a34a; }
+        input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; }
+        input:focus { outline: none; border-color: #3b82f6; }
+        input.invalid { border-color: #ef4444; }
+        button.submit { width: 100%; padding: 12px; border: none; border-radius: 6px; background: #22c55e; color: #fff; font-weight: 600; cursor: pointer; margin-top: 6px; font-size: 14px; }
+        button.submit:hover:not(:disabled) { background: #16a34a; }
+        button.submit:disabled { opacity: 0.5; cursor: not-allowed; }
         .hidden { display: none; }
         .status { margin-top: 16px; padding: 12px; border-radius: 6px; background: #0f172a; font-size: 13px; word-break: break-all; white-space: pre-wrap; border-left: 4px solid #3b82f6; }
+        .status.error { border-left-color: #ef4444; background: #450a0a; color: #fca5a5; }
+        .status.success { border-left-color: #22c55e; background: #052e16; color: #86efac; }
         .logout { background: #ef4444 !important; margin-top: 12px; }
     </style>
 </head>
@@ -24,8 +29,8 @@
 
 <div class="card">
     <div class="tabs" id="nav-tabs">
-        <button id="tab-login" class="active" onclick="switchTab('login')">Вход</button>
-        <button id="tab-register" onclick="switchTab('register')">Регистрация</button>
+        <button type="button" id="tab-login" class="active">Вход</button>
+        <button type="button" id="tab-register">Регистрация</button>
     </div>
 
     <div id="step-credentials">
@@ -34,10 +39,14 @@
             <input type="email" id="email" placeholder="user@example.com">
         </div>
         <div class="form-group">
-            <label>Пароль</label>
-            <input type="password" id="password" placeholder="••••••">
+            <label>Номер телефона</label>
+            <input type="tel" id="phone" placeholder="+7 (999) 000-00-00">
         </div>
-        <button class="submit" id="btn-submit-creds" onclick="submitCredentials()">Продолжить</button>
+        <div class="form-group">
+            <label>Пароль (минимум 8 символов)</label>
+            <input type="password" id="password" placeholder="••••••••">
+        </div>
+        <button type="button" class="submit" id="btn-submit-creds">Продолжить</button>
     </div>
 
     <div id="step-otp" class="hidden">
@@ -45,91 +54,206 @@
             <label>Код подтверждения (смотрите в консоли сервера)</label>
             <input type="text" id="otp-code" placeholder="000000" maxlength="6">
         </div>
-        <button class="submit" onclick="submitOTP()">Подтвердить код</button>
+        <button type="button" class="submit" id="btn-submit-otp">Подтвердить код</button>
+        <button type="button" class="submit" id="btn-back" style="background: #475569; margin-top: 8px;">Назад</button>
     </div>
 
     <div id="step-profile" class="hidden">
         <h3>Вы авторизованы</h3>
-        <button class="submit" onclick="loadProfile()">Проверить /profile по токену</button>
-        <button class="submit logout" onclick="logout()">Выйти</button>
+        <button type="button" class="submit" id="btn-profile">Проверить /profile по токену</button>
+        <button type="button" class="submit logout" id="btn-logout">Выйти</button>
     </div>
 
-    <div class="status" id="log">Готов к работе. Выберите действие выше.</div>
+    <div class="status" id="log">Готов к работе. Соединение защищено TLS.</div>
 </div>
 
 <script>
-    let mode = 'login';
+    var mode = 'login';
+
+    var tabLogin = document.getElementById('tab-login');
+    var tabRegister = document.getElementById('tab-register');
+    var emailInput = document.getElementById('email');
+    var phoneInput = document.getElementById('phone');
+    var passwordInput = document.getElementById('password');
+    var otpInput = document.getElementById('otp-code');
+    var btnCreds = document.getElementById('btn-submit-creds');
+    var btnOtp = document.getElementById('btn-submit-otp');
+    var btnBack = document.getElementById('btn-back');
+    var btnProfile = document.getElementById('btn-profile');
+    var btnLogout = document.getElementById('btn-logout');
+    var logBox = document.getElementById('log');
+
+    function showStatus(msg, type) {
+        logBox.className = 'status';
+        if (type === 'error') logBox.classList.add('error');
+        if (type === 'success') logBox.classList.add('success');
+        logBox.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
+    }
+
+    function onlyDigits(str) {
+        var out = '';
+        for (var i = 0; i < str.length; i++) {
+            var ch = str[i];
+            if (ch >= '0' && ch <= '9') out += ch;
+        }
+        return out;
+    }
+
+    function isValidEmail(val) {
+        var at = val.indexOf('@');
+        var dot = val.lastIndexOf('.');
+        return at > 0 && dot > at + 1 && dot < val.length - 1 && val.indexOf(' ') === -1;
+    }
+
+    phoneInput.addEventListener('input', function() {
+        var digits = onlyDigits(phoneInput.value);
+        if (!digits) {
+            phoneInput.value = '';
+            return;
+        }
+        if (digits[0] === '8' || digits[0] === '7') {
+            digits = '7' + digits.slice(1);
+        } else {
+            digits = '7' + digits;
+        }
+        digits = digits.slice(0, 11);
+
+        var res = '+7';
+        if (digits.length > 1) res += ' (' + digits.slice(1, 4);
+        if (digits.length >= 5) res += ') ' + digits.slice(4, 7);
+        if (digits.length >= 8) res += '-' + digits.slice(7, 9);
+        if (digits.length >= 10) res += '-' + digits.slice(9, 11);
+        phoneInput.value = res;
+    });
+
+    emailInput.addEventListener('input', function() {
+        emailInput.value = emailInput.value.trim().toLowerCase();
+        var valid = isValidEmail(emailInput.value);
+        emailInput.classList.toggle('invalid', emailInput.value.length > 0 && !valid);
+    });
+
+    otpInput.addEventListener('input', function() {
+        otpInput.value = onlyDigits(otpInput.value);
+    });
 
     function switchTab(newMode) {
         mode = newMode;
-        document.getElementById('tab-login').classList.toggle('active', mode === 'login');
-        document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+        tabLogin.classList.toggle('active', mode === 'login');
+        tabRegister.classList.toggle('active', mode === 'register');
         document.getElementById('step-credentials').classList.remove('hidden');
         document.getElementById('step-otp').classList.add('hidden');
-        logMsg(mode === 'login' ? 'Режим входа' : 'Режим регистрации');
+        showStatus(mode === 'login' ? 'Режим входа: введите почту, телефон и пароль' : 'Режим регистрации: заполните все поля');
     }
 
-    async function submitCredentials() {
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('password').value;
-        const url = mode === 'login' ? '/auth/login' : '/auth/register';
+    tabLogin.addEventListener('click', function() { switchTab('login'); });
+    tabRegister.addEventListener('click', function() { switchTab('register'); });
 
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        logMsg(data);
+    btnBack.addEventListener('click', function() {
+        document.getElementById('step-otp').classList.add('hidden');
+        document.getElementById('step-credentials').classList.remove('hidden');
+        showStatus('Ввод отменен');
+    });
 
-        if (res.ok) {
+    btnCreds.addEventListener('click', async function() {
+        var email = emailInput.value;
+        var phone = phoneInput.value;
+        var password = passwordInput.value;
+
+        if (!isValidEmail(email)) {
+            return showStatus('Ошибка: введите корректный Email (например, user@mail.ru)', 'error');
+        }
+        if (onlyDigits(phone).length !== 11) {
+            return showStatus('Ошибка: введите полный номер телефона (+7...)', 'error');
+        }
+        if (password.length < 8) {
+            return showStatus('Ошибка: пароль должен содержать минимум 8 символов', 'error');
+        }
+
+        var url = mode === 'login' ? '/auth/login' : '/auth/register';
+        btnCreds.disabled = true;
+        showStatus('Отправка запроса...');
+
+        try {
+            var res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, phone: phone, password: password })
+            });
+            var data = await res.json();
+
+            if (!res.ok) {
+                showStatus('Ошибка: ' + (data.error || 'неизвестная ошибка'), 'error');
+                return;
+            }
+
+            showStatus(data.message || 'Код отправлен', 'success');
             document.getElementById('step-credentials').classList.add('hidden');
             document.getElementById('step-otp').classList.remove('hidden');
+            otpInput.value = '';
+            otpInput.focus();
+        } catch (err) {
+            showStatus('Ошибка сети: ' + err.message, 'error');
+        } finally {
+            btnCreds.disabled = false;
         }
-    }
+    });
 
-    async function submitOTP() {
-        const email = document.getElementById('email').value;
-        const code = document.getElementById('otp-code').value;
-        const url = mode === 'login' ? '/auth/login/confirm' : '/auth/register/verify';
+    btnOtp.addEventListener('click', async function() {
+        var email = emailInput.value;
+        var code = otpInput.value;
 
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, code })
-        });
-        const data = await res.json();
-        logMsg(data);
-
-        if (res.ok && data.access_token) {
-            localStorage.setItem('access_token', data.access_token);
-            document.getElementById('nav-tabs').classList.add('hidden');
-            document.getElementById('step-otp').classList.add('hidden');
-            document.getElementById('step-profile').classList.remove('hidden');
+        if (code.length !== 6) {
+            return showStatus('Ошибка: введите 6 цифр кода из консоли сервера', 'error');
         }
-    }
 
-    async function loadProfile() {
-        const token = localStorage.getItem('access_token');
-        const res = await fetch('/profile', {
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const data = await res.json();
-        logMsg(data);
-    }
+        var url = mode === 'login' ? '/auth/login/confirm' : '/auth/register/verify';
+        btnOtp.disabled = true;
 
-    function logout() {
-        localStorage.removeItem('access_token');
-        document.getElementById('nav-tabs').classList.remove('hidden');
-        document.getElementById('step-profile').classList.add('hidden');
-        document.getElementById('otp-code').value = '';
-        switchTab('login');
-    }
+        try {
+            var res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, code: code })
+            });
+            var data = await res.json();
 
-    function logMsg(msg) {
-        document.getElementById('log').textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
-    }
+            if (!res.ok) {
+                showStatus('Ошибка: ' + (data.error || 'неверный код'), 'error');
+                return;
+            }
+
+            if (data.access_token) {
+                localStorage.setItem('access_token', data.access_token);
+                document.getElementById('nav-tabs').classList.add('hidden');
+                document.getElementById('step-otp').classList.add('hidden');
+                document.getElementById('step-profile').classList.remove('hidden');
+showStatus('Успешный вход! Токены получены.', 'success');
+}
+} catch (err) {
+showStatus('Ошибка сети: ' + err.message, 'error');
+} finally {
+btnOtp.disabled = false;
+}
+});
+btnProfile.addEventListener('click', async function() {
+var token = localStorage.getItem('access_token');
+try {
+var res = await fetch('/profile', {
+headers: { 'Authorization': 'Bearer ' + token }
+});
+var data = await res.json();
+showStatus(data, res.ok ? 'success' : 'error');
+} catch (err) {
+showStatus('Ошибка запроса: ' + err.message, 'error');
+}
+});
+btnLogout.addEventListener('click', function() {
+localStorage.removeItem('access_token');
+document.getElementById('nav-tabs').classList.remove('hidden');
+document.getElementById('step-profile').classList.add('hidden');
+otpInput.value = '';
+switchTab('login');
+});
 </script>
-
 </body>
 </html>

@@ -5,19 +5,28 @@ import (
 	"auth-service/internal/crypto"
 	httpDelivery "auth-service/internal/delivery/http"
 	"auth-service/internal/mailer"
-	"auth-service/internal/repository/postgres"
-	"auth-service/internal/repository/redis"
+	"auth-service/internal/storage"
 	"auth-service/internal/usecase"
+	"context"
+	"crypto/tls"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 func main() {
 	cfg := config.Load()
 
-	userRepo := postgres.NewMemoryUserRepo()
-	otpRepo := redis.NewMemoryOTPRepo()
+	if err := crypto.EnsureTLSCert(cfg.CertFile, cfg.KeyFile); err != nil {
+		log.Fatalf("Ошибка генерации TLS сертификата: %v", err)
+	}
+
+	userRepo := storage.NewMemoryUserRepo()
+	otpRepo := storage.NewMemoryOTPRepo()
 	emailSender := mailer.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass)
 	jwtManager := crypto.NewJWTManager(cfg.JWTSecret)
 
@@ -25,6 +34,30 @@ func main() {
 	authHandler := httpDelivery.NewAuthHandler(authUC)
 	router := httpDelivery.NewRouter(authHandler, jwtManager)
 
-	fmt.Printf("Сервер запущен на http://localhost:%s\n", cfg.HTTPPort)
-	log.Fatal(http.ListenAndServe(":"+cfg.HTTPPort, router))
+	srv := &http.Server{
+		Addr:         ":" + cfg.HTTPSPort,
+		Handler:      router,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  60 * time.Second,
+		TLSConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		},
+	}
+
+	go func() {
+		fmt.Printf("Сервер запущен по TLS: https://localhost:%s\n", cfg.HTTPSPort)
+		if err := srv.ListenAndServeTLS(cfg.CertFile, cfg.KeyFile); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Ошибка сервера: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	srv.Shutdown(ctx)
+	fmt.Println("Сервер остановлен")
 }

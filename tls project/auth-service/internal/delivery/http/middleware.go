@@ -21,7 +21,7 @@ func AuthMiddleware(jwtManager *crypto.JWTManager) func(http.Handler) http.Handl
 				return
 			}
 
-			userID, err := jwtManager.ParseToken(parts[1])
+			userID, err := jwtManager.ParseAccessToken(parts[1])
 			if err != nil {
 				respondJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 				return
