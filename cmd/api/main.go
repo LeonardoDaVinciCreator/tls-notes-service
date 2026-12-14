@@ -25,9 +25,15 @@ func main() {
 		log.Fatalf("Ошибка генерации TLS сертификата: %v", err)
 	}
 
-	userRepo := storage.NewMemoryUserRepo()
+	db, err := storage.InitPostgres(cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("Ошибка подключения к PostgreSQL (проверьте docker compose up -d): %v", err)
+	}
+	defer db.Close()
+
+	userRepo := storage.NewPostgresUserRepo(db)
+	noteRepo := storage.NewPostgresNoteRepo(db)
 	otpRepo := storage.NewMemoryOTPRepo()
-	noteRepo := storage.NewMemoryNoteRepo()
 
 	emailSender := mailer.NewSMTPMailer(cfg)
 	jwtManager := crypto.NewJWTManager(cfg.JWTSecret)
@@ -53,7 +59,7 @@ func main() {
 	}
 
 	go func() {
-		fmt.Printf("Сервер запущен по TLS: https://localhost:%s\n", cfg.HTTPSPort)
+		fmt.Printf("Сервер запущен по TLS (БД PostgreSQL подключена): https://localhost:%s\n", cfg.HTTPSPort)
 		if err := srv.ListenAndServeTLS(cfg.CertFile, cfg.KeyFile); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Ошибка сервера: %v", err)
 		}

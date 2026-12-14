@@ -16,15 +16,16 @@ type SMTPSettings struct {
 }
 
 type Config struct {
-	mu        sync.RWMutex
-	HTTPSPort string
-	CertFile  string
-	KeyFile   string
-	JWTSecret string
-	SMTPHost  string
-	SMTPPort  string
-	SMTPUser  string
-	SMTPPass  string
+	mu          sync.RWMutex
+	HTTPSPort   string
+	CertFile    string
+	KeyFile     string
+	DatabaseURL string
+	JWTSecret   string
+	SMTPHost    string
+	SMTPPort    string
+	SMTPUser    string
+	SMTPPass    string
 }
 
 func Load() *Config {
@@ -37,13 +38,14 @@ func Load() *Config {
 
 	return &Config{
 		HTTPSPort: getEnv("HTTPS_PORT", "8443"),
-		CertFile:  getEnv("TLS_CERT", "cert.pem"),
-		KeyFile:   getEnv("TLS_KEY", "key.pem"),
+		CertFile: getEnv("TLS_CERT", "cert.pem"),
+		KeyFile: getEnv("TLS_KEY", "key.pem"),
+		DatabaseURL: getEnv("DATABASE_URL", "postgres://notes_db:notes_db@localhost:5432/notes_db?sslmode=disable"),
 		JWTSecret: secret,
-		SMTPHost:  getEnv("SMTP_HOST", ""),
-		SMTPPort:  getEnv("SMTP_PORT", "587"),
-		SMTPUser:  getEnv("SMTP_USER", ""),
-		SMTPPass:  getEnv("SMTP_PASS", ""),
+		SMTPHost: getEnv("SMTP_HOST", ""),
+		SMTPPort: getEnv("SMTP_PORT", "587"),
+		SMTPUser: getEnv("SMTP_USER", ""),
+		SMTPPass: getEnv("SMTP_PASS", ""),
 	}
 }
 
@@ -67,8 +69,8 @@ func (c *Config) UpdateSMTP(host, port, user, pass string) error {
 	}
 
 	content := fmt.Sprintf(
-		"HTTPS_PORT=%s\nTLS_CERT=%s\nTLS_KEY=%s\n\nJWT_SECRET=%s\n\nSMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\n",
-		c.HTTPSPort, c.CertFile, c.KeyFile, c.JWTSecret,
+		"HTTPS_PORT=%s\nTLS_CERT=%s\nTLS_KEY=%s\n\nDATABASE_URL=%s\n\nJWT_SECRET=%s\n\nSMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\n",
+		c.HTTPSPort, c.CertFile, c.KeyFile, c.DatabaseURL, c.JWTSecret,
 		c.SMTPHost, c.SMTPPort, c.SMTPUser, c.SMTPPass,
 	)
 	return os.WriteFile(".env", []byte(content), 0600)
