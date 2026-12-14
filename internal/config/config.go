@@ -97,4 +97,3 @@ func loadEnvFile(filename string) {
 		}
 	}
 }
-smtp
