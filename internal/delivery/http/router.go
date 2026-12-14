@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-func NewRouter(h *AuthHandler, jwtManager *crypto.JWTManager) http.Handler {
+func NewRouter(h *AuthHandler, nh *NoteHandler, sh *SettingsHandler, jwtManager *crypto.JWTManager) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle("/", http.FileServer(http.Dir("web")))
@@ -17,6 +17,11 @@ func NewRouter(h *AuthHandler, jwtManager *crypto.JWTManager) http.Handler {
 
 	authMW := AuthMiddleware(jwtManager)
 	mux.Handle("GET /profile", authMW(http.HandlerFunc(h.Profile)))
+	mux.Handle("GET /notes", authMW(http.HandlerFunc(nh.List)))
+	mux.Handle("POST /notes", authMW(http.HandlerFunc(nh.Create)))
+	mux.Handle("DELETE /notes/{id}", authMW(http.HandlerFunc(nh.Delete)))
+	mux.Handle("GET /settings", authMW(http.HandlerFunc(sh.Get)))
+	mux.Handle("PUT /settings", authMW(http.HandlerFunc(sh.Update)))
 
 	return mux
 }

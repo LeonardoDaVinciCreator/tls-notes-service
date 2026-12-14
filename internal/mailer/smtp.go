@@ -1,36 +1,29 @@
 package mailer
 
 import (
+	"auth-service/internal/config"
 	"fmt"
 	"net/smtp"
 )
 
 type SMTPMailer struct {
-	host string
-	port string
-	user string
-	pass string
+	cfg *config.Config
 }
 
-func NewSMTPMailer(host, port, user, pass string) *SMTPMailer {
-	return &SMTPMailer{host: host, port: port, user: user, pass: pass}
+func NewSMTPMailer(cfg *config.Config) *SMTPMailer {
+	return &SMTPMailer{cfg: cfg}
 }
 
 func (m *SMTPMailer) SendCode(toEmail, subject, code string) error {
-	if m.host == "" {
-		fmt.Printf("\n[DEV MAILER] Кому: %s | Тема: %s | Код: %s\n\n", toEmail, subject, code)
+	host, port, user, pass := m.cfg.GetSMTP()
+	if host == "" {
+		fmt.Printf("\n[DEV MAILER] Код для %s (%s): %s\n\n", toEmail, subject, code)
 		return nil
 	}
 
-	addr := fmt.Sprintf("%s:%s", m.host, m.port)
-	auth := smtp.PlainAuth("", m.user, m.pass, m.host)
+	addr := fmt.Sprintf("%s:%s", host, port)
+	auth := smtp.PlainAuth("", user, pass, host)
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\nВаш код подтверждения: %s\r\n", user, toEmail, subject, code)
 
-	headers := fmt.Sprintf(
-		"From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=\"UTF-8\"\r\n\r\n",
-		m.user, toEmail, subject,
-	)
-	body := fmt.Sprintf("Ваш код подтверждения: %s\r\n", code)
-	msg := []byte(headers + body)
-
-	return smtp.SendMail(addr, auth, m.user, []string{toEmail}, msg)
+	return smtp.SendMail(addr, auth, user, []string{toEmail}, []byte(msg))
 }

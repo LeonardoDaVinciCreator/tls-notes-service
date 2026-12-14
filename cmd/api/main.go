@@ -27,12 +27,19 @@ func main() {
 
 	userRepo := storage.NewMemoryUserRepo()
 	otpRepo := storage.NewMemoryOTPRepo()
-	emailSender := mailer.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass)
+	noteRepo := storage.NewMemoryNoteRepo()
+
+	emailSender := mailer.NewSMTPMailer(cfg)
 	jwtManager := crypto.NewJWTManager(cfg.JWTSecret)
 
 	authUC := usecase.NewAuthUseCase(userRepo, otpRepo, emailSender, jwtManager)
+	noteUC := usecase.NewNoteUseCase(noteRepo)
+
 	authHandler := httpDelivery.NewAuthHandler(authUC)
-	router := httpDelivery.NewRouter(authHandler, jwtManager)
+	noteHandler := httpDelivery.NewNoteHandler(noteUC)
+	settingsHandler := httpDelivery.NewSettingsHandler(cfg)
+
+	router := httpDelivery.NewRouter(authHandler, noteHandler, settingsHandler, jwtManager)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPSPort,

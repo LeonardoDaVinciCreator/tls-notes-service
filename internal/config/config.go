@@ -1,12 +1,22 @@
 package config
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"strings"
+	"sync"
 )
 
+type SMTPSettings struct {
+	Host string `json:"smtp_host"`
+	Port string `json:"smtp_port"`
+	User string `json:"smtp_user"`
+	Pass string `json:"smtp_pass,omitempty"`
+}
+
 type Config struct {
+	mu        sync.RWMutex
 	HTTPSPort string
 	CertFile  string
 	KeyFile   string
@@ -37,6 +47,33 @@ func Load() *Config {
 	}
 }
 
+func (c *Config) GetSMTP() (host, port, user, pass string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.SMTPHost, c.SMTPPort, c.SMTPUser, c.SMTPPass
+}
+
+func (c *Config) UpdateSMTP(host, port, user, pass string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.SMTPHost = strings.TrimSpace(host)
+	if strings.TrimSpace(port) != "" {
+		c.SMTPPort = strings.TrimSpace(port)
+	}
+	c.SMTPUser = strings.TrimSpace(user)
+	if pass != "" {
+		c.SMTPPass = pass
+	}
+
+	content := fmt.Sprintf(
+		"HTTPS_PORT=%s\nTLS_CERT=%s\nTLS_KEY=%s\n\nJWT_SECRET=%s\n\nSMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\n",
+		c.HTTPSPort, c.CertFile, c.KeyFile, c.JWTSecret,
+		c.SMTPHost, c.SMTPPort, c.SMTPUser, c.SMTPPass,
+	)
+	return os.WriteFile(".env", []byte(content), 0600)
+}
+
 func getEnv(key, fallback string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
@@ -60,3 +97,4 @@ func loadEnvFile(filename string) {
 		}
 	}
 }
+smtp
