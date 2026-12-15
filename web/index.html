@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VaultNotes — TLS & Markdown</title>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=2" defer></script>
 </head>
 <body>
 
@@ -125,6 +125,10 @@
                 <button type="button" class="tool" data-md="code" title="Блок кода">&lt;/&gt;</button>
                 <button type="button" class="tool" data-md="table" title="Таблица">Таблица</button>
                 <button type="button" class="tool" data-md="link" title="Веб-ссылка">Ссылка</button>
+                <button type="button" class="tool" id="btn-pick-image" title="Выбрать картинку">Картинка</button>
+<input type="file" id="img-file" accept="image/*" hidden>
+
+
                 <button type="button" class="tool accent-tool" data-md="wikilink" title="Связать с другой заметкой">[[Связь]]</button>
                 <button type="button" class="tool" data-md="hr" title="Разделитель">―</button>
               </div>

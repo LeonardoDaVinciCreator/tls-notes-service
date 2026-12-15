@@ -221,3 +221,11 @@ background: var(--surface-3); color: var(--text); box-shadow: var(--shadow); fon
 }
 .graph-tool:hover { border-color: var(--accent); color: var(--accent); }
 .graph-hint { position: absolute; left: 16px; bottom: 12px; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin: 10px 0;
+  display: block;
+}

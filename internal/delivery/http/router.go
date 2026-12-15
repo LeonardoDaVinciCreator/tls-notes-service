@@ -18,6 +18,7 @@ func NewRouter(h *AuthHandler, nh *NoteHandler, sh *SettingsHandler, jwtManager 
 	authMW := AuthMiddleware(jwtManager)
 	mux.Handle("GET /profile", authMW(http.HandlerFunc(h.Profile)))
 	mux.Handle("GET /notes", authMW(http.HandlerFunc(nh.List)))
+	mux.Handle("POST /notes/preview", authMW(http.HandlerFunc(nh.Preview)))
 	mux.Handle("POST /notes", authMW(http.HandlerFunc(nh.Create)))
 	mux.Handle("DELETE /notes/{id}", authMW(http.HandlerFunc(nh.Delete)))
 	mux.Handle("GET /settings", authMW(http.HandlerFunc(sh.Get)))

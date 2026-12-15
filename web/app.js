@@ -281,140 +281,57 @@ contentInput.value = '# ' + targetTitle + '\n\n';
 toast('Создана заготовка для новой заметки: ' + targetTitle, 'success');
 }
 }
-// Безопасный рендер Markdown + кликабельные [[WikiLinks]]
-function escapeHTML(str) {
-return str.replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
-}
-function applyPairs(str, marker, openTag, closeTag) {
-var parts = str.split(marker);
-if (parts.length < 3) return str;
-var res = '';
-for (var i = 0; i < parts.length; i++) {
-if (i % 2 === 1 && i + 1 < parts.length) {
-res += openTag + parts[i] + closeTag;
-} else {
-res += parts[i];
-}
-}
-return res;
-}
-function formatInline(line) {
-var out = applyPairs(line, '**', '', '');
-out = applyPairs(out, '*', '', '');
-out = applyPairs(out, '~~', '', '');
-out = applyPairs(out, '`', '', '');
-var idx = 0;
-while ((idx = out.indexOf('[[', idx)) !== -1) {
-var end = out.indexOf(']]', idx + 2);
-if (end === -1) break;
-var target = out.slice(idx + 2, end).trim();
-var linkHtml = '[[' + target + ']]';
-out = out.slice(0, idx) + linkHtml + out.slice(end + 2);
-idx += linkHtml.length;
-}
-return out;
-}
-  function renderMarkdownPreview() {
-    previewEl.innerHTML = '';
-    var lines = contentInput.value.split('\n');
-    var inCode = false;
-    var codeBlock = null;
+  // Выбор картинки через проводник Windows
+  document.getElementById('btn-pick-image').addEventListener('click', function() {
+    document.getElementById('img-file').click();
+  });
 
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
+  document.getElementById('img-file').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var start = contentInput.selectionStart;
+      var mdImg = '\n![' + file.name + '](' + ev.target.result + ')\n';
+      contentInput.value = contentInput.value.slice(0, start) + mdImg + contentInput.value.slice(start);
+      toast('Картинка добавлена в заметку', 'success');
+      if (previewVisible) renderMarkdownPreview();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
 
-      if (line.indexOf('```') === 0) {
-        if (!inCode) {
-          codeBlock = document.createElement('pre');
-          var codeInner = document.createElement('code');
-          codeBlock.appendChild(codeInner);
-          previewEl.appendChild(codeBlock);
-          inCode = true;
-        } else {
-          inCode = false;
-          codeBlock = null;
-        }
-        continue;
-      }
-
-      if (inCode && codeBlock) {
-        codeBlock.firstChild.textContent += line + '\n';
-        continue;
-      }
-
-      if (line.trim() === '---') {
-        previewEl.appendChild(document.createElement('hr'));
-        continue;
-      }
-
-      var el;
-      var text = line;
-
-      if (line.indexOf('### ') === 0) {
-        el = document.createElement('h3');
-        text = line.slice(4);
-      } else if (line.indexOf('## ') === 0) {
-        el = document.createElement('h2');
-        text = line.slice(3);
-      } else if (line.indexOf('# ') === 0) {
-        el = document.createElement('h1');
-        text = line.slice(2);
-      } else if (line.indexOf('> ') === 0) {
-        el = document.createElement('blockquote');
-        text = line.slice(2);
-      } else if (line.indexOf('- [ ] ') === 0) {
-        el = document.createElement('div');
-        text = '☐ ' + line.slice(6);
-      } else if (line.indexOf('- [x] ') === 0) {
-        el = document.createElement('div');
-        text = '☑ ' + line.slice(6);
-      } else if (line.indexOf('- ') === 0) {
-        el = document.createElement('ul');
-        var li = document.createElement('li');
-        li.textContent = line.slice(2);
-        el.appendChild(li);
-        previewEl.appendChild(el);
-        continue;
-      } else if (line.trim() === '') {
-        previewEl.appendChild(document.createElement('br'));
-        continue;
-      } else {
-        el = document.createElement('p');
-      }
-
-      // Разбор вики-ссылок [[Название]] внутри строки
-      var parts = text.split('[[');
-      el.appendChild(document.createTextNode(parts[0]));
-      for (var j = 1; j < parts.length; j++) {
-        var closeIdx = parts[j].indexOf(']]');
-        if (closeIdx !== -1) {
-          var target = parts[j].slice(0, closeIdx).trim();
-          var link = document.createElement('a');
-          link.className = 'wiki-link';
-          link.textContent = '[[' + target + ']]';
-          (function(t) {
-            link.addEventListener('click', function() { openOrCreateByTitle(t); });
-          })(target);
-          el.appendChild(link);
-          el.appendChild(document.createTextNode(parts[j].slice(closeIdx + 2)));
-        } else {
-          el.appendChild(document.createTextNode('[[' + parts[j]));
-        }
-      }
-
-      previewEl.appendChild(el);
-    }
+  // Серверный рендер Markdown через Go (goldmark + bluemonday)
+  async function renderMarkdownPreview() {
+    var token = localStorage.getItem('access_token');
+    previewEl.innerHTML = '<p class="muted">Рендеринг на сервере...</p>';
+    var res = await fetch('/notes/preview', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + token
+      },
+      body: JSON.stringify({ content: contentInput.value })
+    });
+    if (!res.ok) return;
+    var data = await res.json();
+    previewEl.innerHTML = data.html || '';
+    previewEl.querySelectorAll('.wiki-link').forEach(function(a) {
+      a.addEventListener('click', function() { openOrCreateByTitle(a.getAttribute('data-wiki')); });
+    });
   }
 
-function setPreview(show) {
-previewVisible = show;
-contentInput.classList.toggle('hidden', previewVisible);
-previewEl.classList.toggle('hidden', !previewVisible);
-btnTogglePreview.classList.toggle('active', previewVisible);
-btnTogglePreview.textContent = previewVisible ? 'Редактор' : 'Предпросмотр';
-if (previewVisible) renderMarkdownPreview();
-}
-btnTogglePreview.addEventListener('click', function() { setPreview(!previewVisible); });
+  function setPreview(show) {
+    previewVisible = show;
+    contentInput.classList.toggle('hidden', previewVisible);
+    previewEl.classList.toggle('hidden', !previewVisible);
+    btnTogglePreview.classList.toggle('active', previewVisible);
+    btnTogglePreview.textContent = previewVisible ? 'Редактор' : 'Предпросмотр';
+    if (previewVisible) renderMarkdownPreview();
+  }
+
+  btnTogglePreview.addEventListener('click', function() { setPreview(!previewVisible); });
+
 function selectNote(n) {
 selectedNoteId = n.id;
 titleInput.value = n.title;
