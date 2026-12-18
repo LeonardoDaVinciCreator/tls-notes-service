@@ -229,3 +229,8 @@ background: var(--surface-3); color: var(--text); box-shadow: var(--shadow); fon
   margin: 10px 0;
   display: block;
 }
+#note-content.drag-over {
+  background: var(--accent-soft);
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}

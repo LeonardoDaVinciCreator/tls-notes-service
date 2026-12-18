@@ -24,5 +24,10 @@ func NewRouter(h *AuthHandler, nh *NoteHandler, sh *SettingsHandler, jwtManager 
 	mux.Handle("GET /settings", authMW(http.HandlerFunc(sh.Get)))
 	mux.Handle("PUT /settings", authMW(http.HandlerFunc(sh.Update)))
 
+	mux.Handle("POST /notes/share", authMW(http.HandlerFunc(nh.ShareByEmail)))
+
+	mux.Handle("POST /images", authMW(http.HandlerFunc(nh.UploadImage)))
+	mux.HandleFunc("GET /images/{id}", nh.GetImage)
+
 	return mux
 }

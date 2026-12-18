@@ -42,7 +42,7 @@ func main() {
 	noteUC := usecase.NewNoteUseCase(noteRepo)
 
 	authHandler := httpDelivery.NewAuthHandler(authUC)
-	noteHandler := httpDelivery.NewNoteHandler(noteUC)
+	noteHandler := httpDelivery.NewNoteHandler(noteUC, emailSender, db)
 	settingsHandler := httpDelivery.NewSettingsHandler(cfg)
 
 	router := httpDelivery.NewRouter(authHandler, noteHandler, settingsHandler, jwtManager)

@@ -33,6 +33,14 @@ func InitPostgres(dsn string) (*sql.DB, error) {
 		is_verified BOOLEAN NOT NULL DEFAULT FALSE,
 		created_at TIMESTAMPTZ NOT NULL
 	);
+	
+		CREATE TABLE IF NOT EXISTS images (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		content_type TEXT NOT NULL,
+		data BYTEA NOT NULL,
+		created_at TIMESTAMPTZ NOT NULL
+	);
 
 	CREATE TABLE IF NOT EXISTS notes (
 		id TEXT PRIMARY KEY,

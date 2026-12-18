@@ -133,11 +133,19 @@
                 <button type="button" class="tool" data-md="hr" title="Разделитель">―</button>
               </div>
               <div class="toolbar-group toolbar-right">
+                <button id="btn-open-share" type="button" class="tool" title="Отправить на Email">✉ На почту</button>
                 <button id="btn-toggle-preview" type="button" class="tool">Предпросмотр</button>
                 <button id="btn-save-note" type="button" class="button primary small">Сохранить</button>
                 <button id="btn-delete-note" type="button" class="button danger small hidden">Удалить</button>
               </div>
             </div>
+
+            <div id="share-bar" class="toolbar hidden" style="background: var(--surface-3);">
+            <input id="share-email" class="input" type="email" placeholder="Введите email получателя..." style="max-width: 280px; min-height: 32px;">
+            <button id="btn-send-share" type="button" class="button primary small">Отправить</button>
+            <button id="btn-cancel-share" type="button" class="button ghost small">Отмена</button>
+          </div>
+
 
             <div class="editor-body">
               <textarea id="note-content" placeholder="Пишите Markdown... Используйте [[Название заметки]] для создания связей."></textarea>

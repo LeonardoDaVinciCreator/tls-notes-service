@@ -280,26 +280,84 @@ titleInput.value = targetTitle;
 contentInput.value = '# ' + targetTitle + '\n\n';
 toast('Создана заготовка для новой заметки: ' + targetTitle, 'success');
 }
-}
-  // Выбор картинки через проводник Windows
+} 
+ 
+    async function uploadAndInsertImage(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      toast('Можно загружать только изображения', 'error');
+      return;
+    }
+
+    var token = localStorage.getItem('access_token');
+    var formData = new FormData();
+    formData.append('image', file);
+
+    toast('Загрузка картинки в БД...', 'success');
+    try {
+      var res = await fetch('/images', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token },
+        body: formData
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Ошибка загрузки', 'error');
+        return;
+      }
+
+      var start = contentInput.selectionStart;
+      var end = contentInput.selectionEnd;
+      var mdImg = '![' + (file.name || 'image.png') + '](' + data.url + ')';
+      contentInput.value = contentInput.value.slice(0, start) + mdImg + contentInput.value.slice(end);
+      contentInput.selectionStart = contentInput.selectionEnd = start + mdImg.length;
+      contentInput.focus();
+
+      toast('Картинка добавлена', 'success');
+      if (previewVisible) renderMarkdownPreview();
+    } catch (err) {
+      toast('Ошибка сети: ' + err.message, 'error');
+    }
+  }
+
   document.getElementById('btn-pick-image').addEventListener('click', function() {
     document.getElementById('img-file').click();
   });
 
   document.getElementById('img-file').addEventListener('change', function(e) {
-    var file = e.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function(ev) {
-      var start = contentInput.selectionStart;
-      var mdImg = '\n![' + file.name + '](' + ev.target.result + ')\n';
-      contentInput.value = contentInput.value.slice(0, start) + mdImg + contentInput.value.slice(start);
-      toast('Картинка добавлена в заметку', 'success');
-      if (previewVisible) renderMarkdownPreview();
-    };
-    reader.readAsDataURL(file);
+    if (e.target.files[0]) uploadAndInsertImage(e.target.files[0]);
     e.target.value = '';
   });
+
+  // Перетаскивание картинки (Drag & Drop) прямо в текстовое поле
+  contentInput.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    contentInput.classList.add('drag-over');
+  });
+
+  contentInput.addEventListener('dragleave', function() {
+    contentInput.classList.remove('drag-over');
+  });
+
+  contentInput.addEventListener('drop', function(e) {
+    e.preventDefault();
+    contentInput.classList.remove('drag-over');
+    if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+      uploadAndInsertImage(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Вставка скриншота из буфера обмена (Ctrl + V)
+  contentInput.addEventListener('paste', function(e) {
+    if (!e.clipboardData || !e.clipboardData.items) return;
+    for (var i = 0; i < e.clipboardData.items.length; i++) {
+      if (e.clipboardData.items[i].type.indexOf('image/') === 0) {
+        e.preventDefault();
+        uploadAndInsertImage(e.clipboardData.items[i].getAsFile());
+        break;
+      }
+    }
+  });
+
 
   // Серверный рендер Markdown через Go (goldmark + bluemonday)
   async function renderMarkdownPreview() {
@@ -484,19 +542,18 @@ if (res.ok) { toast('Заметка удалена', 'success'); resetEditor(); 
     startGraphLoop();
   }
 
-  function stepGraphPhysics() {
+    function stepGraphPhysics() {
     var nodes = graphState.nodes;
     if (!nodes.length) return;
 
-    var energy = 0.25 + graphState.alpha * 0.75;
-    var springLen = 130;
+    var springLen = 150;
 
     for (var i = 0; i < nodes.length; i++) {
-      nodes[i].fx = -nodes[i].x * 0.015;
-      nodes[i].fy = -nodes[i].y * 0.015;
+      nodes[i].fx = 0;
+      nodes[i].fy = 0;
     }
 
-    // Отталкивание узлов друг от друга
+    // Мягкое отталкивание, чтобы узлы не слипались в кучу
     for (var i = 0; i < nodes.length; i++) {
       for (var j = i + 1; j < nodes.length; j++) {
         var a = nodes[i], b = nodes[j];
@@ -504,40 +561,44 @@ if (res.ok) { toast('Заметка удалена', 'success'); resetEditor(); 
         var distSq = dx * dx + dy * dy;
         if (distSq < 1) { dx = (Math.random() - 0.5) * 2; dy = (Math.random() - 0.5) * 2; distSq = 4; }
         var dist = Math.sqrt(distSq);
-        var force = (7500 / distSq) * energy;
-        var fx = (dx / dist) * force, fy = (dy / dist) * force;
-        a.fx -= fx; a.fy -= fy;
-        b.fx += fx; b.fy += fy;
+        if (dist < 260) {
+          var force = 1800 / distSq;
+          var fx = (dx / dist) * force, fy = (dy / dist) * force;
+          a.fx -= fx; a.fy -= fy;
+          b.fx += fx; b.fy += fy;
+        }
       }
     }
 
-    // Притяжение связанных узлов (пружины)
+    // Мягкие пружины между связанными заметками (натягиваются и тянут соседей)
     graphState.edges.forEach(function(e) {
       var a = nodes.find(function(n) { return n.id === e.source; });
       var b = nodes.find(function(n) { return n.id === e.target; });
       if (!a || !b) return;
       var dx = b.x - a.x, dy = b.y - a.y;
       var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      var force = (dist - springLen) * 0.012 * energy;
+      var force = (dist - springLen) * 0.004;
       var fx = (dx / dist) * force, fy = (dy / dist) * force;
       a.fx += fx; a.fy += fy;
       b.fx -= fx; b.fy -= fy;
     });
 
+    // Вязкое торможение (плавное затухание скорости без отскоков назад)
     for (var k = 0; k < nodes.length; k++) {
       var n = nodes[k];
       if (graphState.dragNode && graphState.dragNode.id === n.id) {
         n.vx = 0; n.vy = 0;
         continue;
       }
-      n.vx = (n.vx + n.fx) * 0.82;
-      n.vy = (n.vy + n.fy) * 0.82;
+      n.vx = (n.vx + n.fx) * 0.88;
+      n.vy = (n.vy + n.fy) * 0.88;
       n.x += n.vx;
       n.y += n.vy;
     }
 
-    graphState.alpha *= 0.985;
+    graphState.alpha *= 0.992;
   }
+
 
   function renderGraphCanvas() {
     var canvas = document.getElementById('graph-canvas');
@@ -625,7 +686,7 @@ if (res.ok) { toast('Заметка удалена', 'success'); resetEditor(); 
     return null;
   }
 
-  var gCanvas = document.getElementById('graph-canvas');
+    var gCanvas = document.getElementById('graph-canvas');
 
   gCanvas.addEventListener('pointerdown', function(e) {
     var rect = gCanvas.getBoundingClientRect();
@@ -703,30 +764,32 @@ if (res.ok) { toast('Заметка удалена', 'success'); resetEditor(); 
     var mx = e.clientX - rect.left, my = e.clientY - rect.top;
     var before = screenToWorld(mx, my, gCanvas.width, gCanvas.height);
     var factor = Math.exp(-e.deltaY * 0.0015);
+    graphState.view.scale = Math.min(3.2, Math.max(0.3, graphState.view.scale * factor));
+    var after = screenToWorld(mx, my, gCanvas.width, gCanvas.height);
+    graphState.view.x += (after.x - before.x) * graphState.view.scale;
+    graphState.view.y += (after.y - before.y) * graphState.view.scale;
+    renderGraphCanvas();
+  }, { passive: false });
 
-graphState.view.scale = Math.min(3.2, Math.max(0.3, graphState.view.scale * factor));
-var after = screenToWorld(mx, my, gCanvas.width, gCanvas.height);
-graphState.view.x += (after.x - before.x) * graphState.view.scale;
-graphState.view.y += (after.y - before.y) * graphState.view.scale;
-renderGraphCanvas();
-}, { passive: false });
-function zoomGraphBy(factor) {
-var cx = gCanvas.width / 2, cy = gCanvas.height / 2;
-var before = screenToWorld(cx, cy, gCanvas.width, gCanvas.height);
-graphState.view.scale = Math.min(3.2, Math.max(0.3, graphState.view.scale * factor));
-var after = screenToWorld(cx, cy, gCanvas.width, gCanvas.height);
-graphState.view.x += (after.x - before.x) * graphState.view.scale;
-graphState.view.y += (after.y - before.y) * graphState.view.scale;
-renderGraphCanvas();
-}
-document.getElementById('graph-zoom-in').addEventListener('click', function() { zoomGraphBy(1.25); });
-document.getElementById('graph-zoom-out').addEventListener('click', function() { zoomGraphBy(0.8); });
-document.getElementById('graph-reset').addEventListener('click', function() {
-graphState.view = { x: 0, y: 0, scale: 1 };
-graphState.alpha = 0.5;
-startGraphLoop();
-});
-document.getElementById('btn-redraw-graph').addEventListener('click', drawGraph);
+  function zoomGraphBy(factor) {
+    var cx = gCanvas.width / 2, cy = gCanvas.height / 2;
+    var before = screenToWorld(cx, cy, gCanvas.width, gCanvas.height);
+    graphState.view.scale = Math.min(3.2, Math.max(0.3, graphState.view.scale * factor));
+    var after = screenToWorld(cx, cy, gCanvas.width, gCanvas.height);
+    graphState.view.x += (after.x - before.x) * graphState.view.scale;
+    graphState.view.y += (after.y - before.y) * graphState.view.scale;
+    renderGraphCanvas();
+  }
+
+  document.getElementById('graph-zoom-in').addEventListener('click', function() { zoomGraphBy(1.25); });
+  document.getElementById('graph-zoom-out').addEventListener('click', function() { zoomGraphBy(0.8); });
+  document.getElementById('graph-reset').addEventListener('click', function() {
+    graphState.view = { x: 0, y: 0, scale: 1 };
+    graphState.alpha = 0.5;
+    startGraphLoop();
+  });
+  document.getElementById('btn-redraw-graph').addEventListener('click', drawGraph);
+
 
 // Настройки .env (SMTP)
 async function loadSettings() {
@@ -762,4 +825,46 @@ loadSettings();
 } finally { this.disabled = false; }
 });
 if (localStorage.getItem('access_token')) openApp();
+
+  document.getElementById('btn-open-share').addEventListener('click', function() {
+    document.getElementById('share-bar').classList.toggle('hidden');
+    document.getElementById('share-email').focus();
+  });
+
+  document.getElementById('btn-cancel-share').addEventListener('click', function() {
+    document.getElementById('share-bar').classList.add('hidden');
+  });
+
+  document.getElementById('btn-send-share').addEventListener('click', async function() {
+    var toEmail = document.getElementById('share-email').value.trim();
+    if (!isValidEmail(toEmail)) {
+      toast('Введите корректный Email получателя', 'error');
+      return;
+    }
+    var token = localStorage.getItem('access_token');
+    this.disabled = true;
+    try {
+      var res = await fetch('/notes/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({
+          to_email: toEmail,
+          title: titleInput.value.trim() || 'Без названия',
+          content: contentInput.value
+        })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Ошибка отправки', 'error');
+        return;
+      }
+      toast(data.message || 'Письмо отправлено', 'success');
+      document.getElementById('share-bar').classList.add('hidden');
+      document.getElementById('share-email').value = '';
+    } finally {
+      this.disabled = false;
+    }
+  });
+
+  if (localStorage.getItem('access_token')) openApp();
 })();

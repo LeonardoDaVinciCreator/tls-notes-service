@@ -14,15 +14,17 @@ import (
 
 var (
 	wikiLinkRegex = regexp.MustCompile(`\[\[([^\]]+)\]\]`)
-	mdEngine      = goldmark.New(
+	mdEngine = goldmark.New(
 		goldmark.WithExtensions(
 			extension.GFM,
+		),
 	)
 	htmlPolicy = buildPolicy()
 )
 
 func buildPolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
+	p.AllowRelativeURLs(true)
 	p.AllowDataURIImages()
 	p.AllowAttrs("class", "data-wiki").OnElements("a")
 	p.AllowAttrs("type", "checked", "disabled").OnElements("input")
@@ -50,7 +52,6 @@ func ExtractLinks(content string) []string {
 	return links
 }
 
-// RenderHTML преобразует Markdown в безопасный HTML с кликабельными вики-ссылками
 func RenderHTML(content string) string {
 	var buf bytes.Buffer
 	if err := mdEngine.Convert([]byte(content), &buf); err != nil {
