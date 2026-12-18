@@ -307,7 +307,8 @@ toast('Создана заготовка для новой заметки: ' + t
 
       var start = contentInput.selectionStart;
       var end = contentInput.selectionEnd;
-      var mdImg = '![' + (file.name || 'image.png') + '](' + data.url + ')';
+      var imgId = data.id || (data.url ? data.url.replace('/images/', '') : '');
+      var mdImg = '![' + (file.name || 'image.png') + '](attachment:' + imgId + ')';
       contentInput.value = contentInput.value.slice(0, start) + mdImg + contentInput.value.slice(end);
       contentInput.selectionStart = contentInput.selectionEnd = start + mdImg.length;
       contentInput.focus();

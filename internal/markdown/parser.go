@@ -14,7 +14,7 @@ import (
 
 var (
 	wikiLinkRegex = regexp.MustCompile(`\[\[([^\]]+)\]\]`)
-	mdEngine = goldmark.New(
+	mdEngine      = goldmark.New(
 		goldmark.WithExtensions(
 			extension.GFM,
 		),
@@ -24,6 +24,7 @@ var (
 
 func buildPolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
+	p.AllowURLSchemes("http", "https", "mailto", "attachment")
 	p.AllowRelativeURLs(true)
 	p.AllowDataURIImages()
 	p.AllowAttrs("class", "data-wiki").OnElements("a")
@@ -53,18 +54,18 @@ func ExtractLinks(content string) []string {
 }
 
 func RenderHTML(content string) string {
+	prepared := strings.ReplaceAll(content, `(attachment:`, `(/images/`)
+
 	var buf bytes.Buffer
-	if err := mdEngine.Convert([]byte(content), &buf); err != nil {
+	if err := mdEngine.Convert([]byte(prepared), &buf); err != nil {
 		return html.EscapeString(content)
 	}
 
 	safeHTML := htmlPolicy.Sanitize(buf.String())
 
-	rendered := wikiLinkRegex.ReplaceAllStringFunc(safeHTML, func(raw string) string {
+	return wikiLinkRegex.ReplaceAllStringFunc(safeHTML, func(raw string) string {
 		target := strings.TrimSpace(raw[2 : len(raw)-2])
 		escaped := html.EscapeString(target)
 		return fmt.Sprintf(`<a class="wiki-link" data-wiki="%s">[[%s]]</a>`, escaped, escaped)
 	})
-
-	return rendered
 }

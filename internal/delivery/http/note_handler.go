@@ -150,6 +150,7 @@ func (h *NoteHandler) ShareByEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+
 	respondJSON(w, http.StatusOK, map[string]string{"message": "Заметка отправлена на " + req.ToEmail})
 }
 
@@ -194,8 +195,9 @@ func (h *NoteHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]string{
-		"url": "/images/" + imgID,
+		"id": imgID,
 	})
+
 }
 
 func (h *NoteHandler) GetImage(w http.ResponseWriter, r *http.Request) {

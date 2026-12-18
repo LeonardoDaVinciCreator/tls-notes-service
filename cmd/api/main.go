@@ -35,7 +35,7 @@ func main() {
 	noteRepo := storage.NewPostgresNoteRepo(db)
 	otpRepo := storage.NewMemoryOTPRepo()
 
-	emailSender := mailer.NewSMTPMailer(cfg)
+	emailSender := mailer.NewSMTPMailer(cfg, db)
 	jwtManager := crypto.NewJWTManager(cfg.JWTSecret)
 
 	authUC := usecase.NewAuthUseCase(userRepo, otpRepo, emailSender, jwtManager)
