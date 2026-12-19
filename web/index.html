@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VaultNotes — TLS & Markdown</title>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js?v=2" defer></script>
+  <script src="/auth.js" defer></script>
+  <script src="/notes.js" defer></script>
+  <script src="/graph.js" defer></script>
+  <script src="/sync.js" defer></script>
+
 </head>
 <body>
 
@@ -46,11 +50,14 @@
         <span>VaultNotes</span>
       </div>
 
-      <nav class="nav">
+            <nav class="nav">
         <button type="button" class="nav-btn active" data-sec="notes">✎ Заметки</button>
         <button type="button" class="nav-btn" data-sec="graph">◎ Граф связей</button>
+        <button type="button" class="nav-btn" data-sec="git">⇅ GitHub</button>
+        <button type="button" class="nav-btn" data-sec="yadisk">☁ Яндекс Диск</button>
         <button type="button" class="nav-btn" data-sec="settings">⚙ Настройки .env</button>
       </nav>
+
 
       <div class="sidebar-nav">
         <button type="button" id="btn-new-note" class="button primary full">+ Новая заметка</button>
@@ -179,8 +186,46 @@
         </div>
       </section>
 
+            <!-- Раздел 3: Синхронизация (Git + Яндекс Диск) -->
+            <!-- Раздел 3: GitHub -->
+      <section id="sec-git" class="hidden">
+        <header class="topbar">
+          <div>
+            <h1>Синхронизация с GitHub <span id="git-diff-badge" class="muted tiny"></span></h1>
+            <p class="muted tiny">Слева — версия в репозитории, справа — текущая локальная заметка</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="button ghost btn-refresh-diff">↻ Проверить</button>
+            <button type="button" id="btn-push-git" class="button ghost">↑ Отправить в GitHub</button>
+            <button type="button" class="button primary btn-sync-everything">⇅ Синхронизировать всё</button>
+          </div>
+        </header>
+        <div class="panel sync-card" style="max-height:calc(100vh - 120px);">
+          <div id="git-diff-list" class="sync-list"></div>
+        </div>
+      </section>
 
-      <!-- Раздел 3: Настройки .env -->
+      <!-- Раздел 4: Яндекс Диск -->
+      <section id="sec-yadisk" class="hidden">
+        <header class="topbar">
+          <div>
+            <h1>Синхронизация с Яндекс Диском <span id="yd-diff-badge" class="muted tiny"></span></h1>
+            <p class="muted tiny">Слева — версия на Яндекс Диске, справа — текущая локальная заметка</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="button ghost btn-refresh-diff">↻ Проверить</button>
+            <button type="button" id="btn-push-yd" class="button ghost">↑ Отправить на Диск</button>
+            <button type="button" class="button primary btn-sync-everything">⇅ Синхронизировать всё</button>
+          </div>
+        </header>
+        <div class="panel sync-card" style="max-height:calc(100vh - 120px);">
+          <div id="yd-diff-list" class="sync-list"></div>
+        </div>
+      </section>
+
+
+
+      <!-- Раздел 4: Настройки .env -->
       <section id="sec-settings" class="hidden">
         <header class="topbar">
           <div>
@@ -197,6 +242,12 @@
               <span>Пароль приложения SMTP <small id="set-pass-hint" class="muted"></small></span>
               <input id="set-smtp-pass" class="input" type="password" placeholder="Оставьте пустым, чтобы не менять текущий пароль">
             </label>
+            <hr style="border:0;border-top:1px solid var(--border);margin:6px 0;">
+            <label><span>Git URL репозитория (HTTPS)</span><input id="set-git-url" class="input" type="text" placeholder="https://github.com"></label>
+            <label><span>Git Token <small id="set-git-hint" class="muted"></small></span><input id="set-git-token" class="input" type="password" placeholder="Оставьте пустым, чтобы не менять"></label>
+            <label><span>Яндекс Диск OAuth-токен <small id="set-yd-hint" class="muted"></small></span><input id="set-yd-token" class="input" type="password" placeholder="Оставьте пустым, чтобы не менять"></label>
+            <label><span>Папка на Яндекс Диске</span><input id="set-yd-folder" class="input" type="text" placeholder="VaultNotes"></label>
+
             <button type="button" id="btn-save-settings" class="button primary">Сохранить в .env</button>
           </div>
         </div>

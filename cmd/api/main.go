@@ -42,21 +42,25 @@ func main() {
 	noteUC := usecase.NewNoteUseCase(noteRepo)
 
 	authHandler := httpDelivery.NewAuthHandler(authUC)
-	noteHandler := httpDelivery.NewNoteHandler(noteUC, emailSender, db)
+	noteHandler := httpDelivery.NewNoteHandler(noteUC, emailSender)
+	imageHandler := httpDelivery.NewImageHandler(db)
 	settingsHandler := httpDelivery.NewSettingsHandler(cfg)
+	syncHandler := httpDelivery.NewSyncHandler(db, noteUC, cfg)
 
-	router := httpDelivery.NewRouter(authHandler, noteHandler, settingsHandler, jwtManager)
+	router := httpDelivery.NewRouter(authHandler, noteHandler, imageHandler, settingsHandler, syncHandler, jwtManager)
+
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPSPort,
 		Handler:      router,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  60 * time.Second,
 		TLSConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
 		},
 	}
+
 
 	go func() {
 		fmt.Printf("Сервер запущен по TLS (БД PostgreSQL подключена): https://localhost:%s\n", cfg.HTTPSPort)

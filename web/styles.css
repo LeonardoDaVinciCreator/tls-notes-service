@@ -234,3 +234,32 @@ background: var(--surface-3); color: var(--text); box-shadow: var(--shadow); fon
   outline: 2px dashed var(--accent);
   outline-offset: -6px;
 }
+
+/* Синхронизация и Diff */
+.sync-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .sync-grid { grid-template-columns: 1fr; } }
+.sync-card { padding: 16px; gap: 12px; max-height: calc(100vh - 130px); }
+.sync-card-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.sync-list { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.diff-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); padding: 10px 12px; }
+.diff-item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 600; font-size: 0.88rem; }
+.diff-badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+.diff-new { background: rgba(52, 211, 153, 0.15); color: var(--success); }
+.diff-mod { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.diff-rem { background: var(--accent-soft); color: var(--accent); }
+.diff-box { font-family: monospace; font-size: 0.78rem; background: var(--bg); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto; white-space: pre-wrap; margin: 0; }
+.diff-line-add { color: #34d399; display: block; }
+.diff-line-del { color: #f87171; display: block; }
+/* Side-by-Side Diff (как в VS Code) */
+.sbs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+@media (max-width: 900px) { .sbs-grid { grid-template-columns: 1fr; } }
+.sbs-col { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); overflow: hidden; }
+.sbs-col-head { padding: 6px 10px; font-size: 0.75rem; color: var(--muted); background: var(--surface-3); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.sbs-lines { font-family: monospace; font-size: 0.78rem; line-height: 1.5; max-height: 420px; overflow: auto; }
+.sbs-row { display: grid; grid-template-columns: 36px 1fr; padding: 1px 8px; white-space: pre-wrap; word-break: break-word; }
+.sbs-num { color: var(--muted); opacity: 0.6; user-select: none; }
+.sbs-empty { background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.02), rgba(255,255,255,0.02) 6px, transparent 6px, transparent 12px); }
+/* Подсветка конкретных слов внутри строки */
+.word-del { background: rgba(248, 113, 113, 0.35); color: #fecaca; border-radius: 3px; padding: 0 2px; text-decoration: line-through; }
+.word-add { background: rgba(52, 211, 153, 0.35); color: #a7f3d0; border-radius: 3px; padding: 0 2px; font-weight: 600; }
+.diff-line-mod-row { background: rgba(251, 191, 36, 0.08); }

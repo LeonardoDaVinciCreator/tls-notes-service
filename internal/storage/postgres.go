@@ -42,6 +42,14 @@ func InitPostgres(dsn string) (*sql.DB, error) {
 		created_at TIMESTAMPTZ NOT NULL
 	);
 
+		CREATE TABLE IF NOT EXISTS user_sync (
+		user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		git_url TEXT NOT NULL DEFAULT '',
+		git_token_enc TEXT NOT NULL DEFAULT '',
+		yadisk_token_enc TEXT NOT NULL DEFAULT '',
+		yadisk_folder TEXT NOT NULL DEFAULT 'VaultNotes'
+	);
+
 	CREATE TABLE IF NOT EXISTS notes (
 		id TEXT PRIMARY KEY,
 		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
